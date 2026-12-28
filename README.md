@@ -10,44 +10,6 @@ Production-shaped infrastructure to serve **swappable open-weight LLMs** behind 
 
 ---
 
-## Architecture
-
-```mermaid
-flowchart TB
-    subgraph local["Local / CI"]
-        TF["Terraform CLI (local state)"]
-        KC["kubectl / scripts / CI"]
-    end
-
-    subgraph azure["Azure Resource Group: rg-<cluster_name>"]
-        subgraph aks["AKS Cluster (sku_tier: Free, SystemAssigned identity)"]
-            SYS["System Pool (Standard_D2s_v3, count=1)\nCoreDNS · GPU Operator Controller · NFD Master"]
-            subgraph gpu["GPU Pool (Standard_NC4as_T4_v3, Ubuntu 22.04 / containerd 1.7)\ngpu_driver=None · Taint: nvidia.com/gpu=present:NoSchedule"]
-                OP["NVIDIA GPU Operator (v26.3.2)\nDriver · Toolkit · Device Plugin · DCGM · GFD"]
-                SVC["Service: vllm (ClusterIP :8000)"]
-                POD["vLLM Pod (vllm/vllm-openai:v0.22.1)\nstrategy: Recreate · TRITON_ATTN · mem limit: 20Gi\noptional Secret: hf-token · optional PVC: hf-cache"]
-                T4["Tesla T4 (15,360 MiB VRAM, SM 7.5)"]
-            end
-        end
-    end
-
-    HF[("Hugging Face Hub")]
-
-    TF --> SYS
-    TF --> gpu
-    TF --> OP
-    OP --> T4
-    POD -->|"limits: nvidia.com/gpu=1"| T4
-    POD -->|"downloads weights"| HF
-    SVC --> POD
-    KC -->|"apply -k k8s/overlays/<profile>"| POD
-    KC -->|"port-forward svc/vllm 8000:8000"| SVC
-```
-
-Full component breakdown, AKS-managed `MC_*` ownership boundary, request lifecycle, and design tradeoffs: **[docs/architecture.md](docs/architecture.md)**.
-
----
-
 ## Key Engineering Decisions
 
 | Decision | Choice | Why |
@@ -215,9 +177,3 @@ vllm-aks-multi-model/
 - Benchmark gated `llama3.1-8b-awq` with `HF_TOKEN`.
 - Add concurrent load-testing metrics (TTFT, p95/p99 latency, aggregate throughput).
 - Add optional external exposure (Ingress / Gateway API + TLS + authentication).
-
----
-
-## Acknowledgments
-
-Adapted from [`shiqs90/vllm-serving-aks`](https://github.com/shiqs90/vllm-serving-aks) ([video walkthrough](https://www.youtube.com/watch?v=EyXzfnAxCdA)), which established the core AKS + `gpu_driver = "None"` + `Ubuntu2204` / `containerd 1.7` + `enableServiceLinks: false` design and reference `qwen2.5-7b-awq` T4 baseline.
