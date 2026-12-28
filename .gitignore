@@ -1,0 +1,25 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+!terraform.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Secrets — NEVER commit real tokens
+k8s/secrets/*.yaml
+!k8s/secrets/*.example.yaml
+.env
+.env.*
+
+# Logs & OS noise
+/tmp/
+*.log
+.DS_Store

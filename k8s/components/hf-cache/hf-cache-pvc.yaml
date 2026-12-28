@@ -1,0 +1,19 @@
+# Optional PersistentVolumeClaim to cache Hugging Face model weights across restarts
+# and model switches. Uses AKS default managed-csi StorageClass (ReadWriteOnce).
+# Safe here because the Deployment uses replicas: 1 and strategy: Recreate on 1 GPU node.
+#
+# Cost note: a 50Gi Standard SSD/HDD managed disk continues billing while provisioned
+# (until the PVC or resource group is deleted via `terraform destroy`).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vllm-hf-cache
+  labels:
+    app: vllm
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: managed-csi
+  resources:
+    requests:
+      storage: 50Gi

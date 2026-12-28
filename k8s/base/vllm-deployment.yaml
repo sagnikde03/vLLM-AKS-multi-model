@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  labels:
+    app: vllm
+spec:
+  replicas: 1
+  # Single-GPU node: free the GPU before creating the replacement pod when switching models,
+  # otherwise RollingUpdate deadlocks waiting for a second nvidia.com/gpu.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+      annotations:
+        vllm.aks/model-profile: "base"
+        vllm.aks/hf-gated: "false"
+    spec:
+      # Required! Kubernetes injects VLLM_PORT=tcp://<cluster-ip>:8000 for a Service named
+      # "vllm". vLLM misreads that as its listen port and crashes ("appears to be a URI").
+      enableServiceLinks: false
+      # vLLM does not need Kubernetes API access.
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      nodeSelector:
+        workload: gpu
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.22.1
+          # Pinned image tag — never use :latest on a tight 15 GiB VRAM budget.
+          # Overlays replace /spec/template/spec/containers/0/args with model-specific flags.
+          args:
+            - --model=Qwen/Qwen2.5-7B-Instruct-AWQ
+            - --quantization=awq
+            - --dtype=float16
+            - --enforce-eager
+            - --gpu-memory-utilization=0.90
+            - --max-model-len=4096
+            - --max-num-seqs=8
+            - --port=8000
+          env:
+            # Optional Hugging Face token for gated models (e.g. Llama 3.1).
+            # Ignored cleanly when the secret does not exist (optional: true).
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hf-token
+                  key: token
+                  optional: true
+            - name: HUGGING_FACE_HUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hf-token
+                  key: token
+                  optional: true
+          ports:
+            - name: http
+              containerPort: 8000
+          resources:
+            requests:
+              cpu: "1"
+              memory: 8Gi
+            limits:
+              # Cap memory below the 28 GiB host RAM on Standard_NC4as_T4_v3 to protect
+              # kubelet and GPU Operator DaemonSets from OOM kills.
+              memory: 20Gi
+              nvidia.com/gpu: "1"
+          # First boot pulls ~11 GB container image + downloads model weights (~10 min runway).
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 20
+            failureThreshold: 3

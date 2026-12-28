@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Profile: qwen2.5-7b-awq
+# Model:   Qwen/Qwen2.5-7B-Instruct-AWQ (ungated — no HF_TOKEN needed)
+# GPU:     NVIDIA T4 (SM 7.5, 15 GiB usable VRAM, float16, AWQ GEMM)
+
+resources:
+  - ../../base
+
+patches:
+  - target:
+      kind: Deployment
+      name: vllm
+    patch: |-
+      - op: replace
+        path: /spec/template/metadata/annotations/vllm.aks~1model-profile
+        value: qwen2.5-7b-awq
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value:
+          - --model=Qwen/Qwen2.5-7B-Instruct-AWQ
+          - --quantization=awq
+          - --dtype=float16
+          - --enforce-eager
+          - --gpu-memory-utilization=0.90
+          - --max-model-len=4096
+          - --max-num-seqs=8
+          - --port=8000

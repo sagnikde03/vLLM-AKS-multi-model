@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Profile: mistral-7b-v0.3-awq
+# Model:   solidrust/Mistral-7B-Instruct-v0.3-AWQ (ungated — no HF_TOKEN needed)
+# GPU:     NVIDIA T4 (SM 7.5, 15 GiB usable VRAM, float16, AWQ GEMM)
+# Notes:   Uses default --tokenizer-mode=auto (recommended for community AWQ checkpoints).
+
+resources:
+  - ../../base
+
+patches:
+  - target:
+      kind: Deployment
+      name: vllm
+    patch: |-
+      - op: replace
+        path: /spec/template/metadata/annotations/vllm.aks~1model-profile
+        value: mistral-7b-v0.3-awq
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value:
+          - --model=solidrust/Mistral-7B-Instruct-v0.3-AWQ
+          - --quantization=awq
+          - --dtype=float16
+          - --enforce-eager
+          - --gpu-memory-utilization=0.90
+          - --max-model-len=4096
+          - --max-num-seqs=8
+          - --port=8000

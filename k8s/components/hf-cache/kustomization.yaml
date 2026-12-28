@@ -1,0 +1,36 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Opt-in Hugging Face weight cache component.
+# To enable for an overlay, add to that overlay's kustomization.yaml:
+#   components:
+#     - ../../components/hf-cache
+#
+# Do NOT enable globally if you want zero persistent disk usage between test runs.
+resources:
+  - hf-cache-pvc.yaml
+
+patches:
+  - target:
+      kind: Deployment
+      name: vllm
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: vllm
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: hf-cache
+                persistentVolumeClaim:
+                  claimName: vllm-hf-cache
+            containers:
+              - name: vllm
+                env:
+                  - name: HF_HOME
+                    value: /cache/huggingface
+                volumeMounts:
+                  - name: hf-cache
+                    mountPath: /cache/huggingface
