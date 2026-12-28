@@ -52,3 +52,15 @@ Key failure modes encountered on Azure AKS + NVIDIA T4 + vLLM (many documented i
 
 - **Cause:** Scaling via `az aks nodepool scale --node-count 0` creates drift against `node_count = 1`.
 - **Fix in this repo:** `lifecycle { ignore_changes = [node_count] }` on `azurerm_kubernetes_cluster_node_pool.gpu` in [aks.tf](../terraform/aks.tf).
+
+## 10. FlashInfer `BatchPrefillWithPagedKVCacheRun` HTTP 500 crash on T4 (`sm_75`)
+
+- **Symptom:** The 1st inference request returns `200 OK`, and the 2nd request crashes `EngineCore` with HTTP 500 (`InternalServerError`). Traceback points to `flashinfer/prefill.py` -> `BatchPrefillWithPagedKVCacheRun`.
+- **Cause:** Known `vllm v0.22.1` + FlashInfer prefill incompatibility on Turing (`sm_75`). Single-request smoke tests (like upstream's `verify.sh`) can miss it because it triggers on subsequent prefills.
+- **Fix in this repo:** `--attention-backend=TRITON_ATTN` in [vllm-deployment.yaml](../k8s/base/vllm-deployment.yaml), all 6 overlays, and [t4-vllm-benchmark.ipynb](../benchmarks/t4-vllm-benchmark.ipynb) (enforced by `scripts/validate.sh`). Verified with 5/5 ungated models passing both `/v1/completions` and `/v1/chat/completions` on a Kaggle Tesla T4.
+
+## 11. `/usr/bin/ld: cannot find -lcuda` in minimal/Kaggle environments
+
+- **Cause:** FlashInfer JIT sampling compile tries to link `-lcuda` and fails when `/usr/local/cuda/lib64/stubs/libcuda.so` is absent (and `/usr/local/cuda` may be read-only).
+- **Fix in benchmark notebook:** Symlink `libcuda.so.1` into writable `/tmp/cuda-stubs/libcuda.so`, prepend `/tmp/cuda-stubs` to `LIBRARY_PATH`, and set `VLLM_USE_FLASHINFER_SAMPLER=0`.
+

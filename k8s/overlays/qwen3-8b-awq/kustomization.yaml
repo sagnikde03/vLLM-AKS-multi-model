@@ -3,9 +3,8 @@ kind: Kustomization
 
 # Profile: qwen3-8b-awq
 # Model:   Qwen/Qwen3-8B-AWQ (ungated — no HF_TOKEN needed)
-# Notes:   8B AWQ fits tightly on a 15 GiB T4. util=0.92 leaves ~1.2 GiB total
-#          headroom for CUDA context and fragmentation. If you hit OOM under load,
-#          lower --max-model-len to 2048, --max-num-seqs to 4, or util to 0.90.
+# Notes:   Measured on Kaggle T4 (vllm 0.22.1): 5.71 GiB weights, 7.30 GiB KV cache,
+#          53,168 KV tokens -> 12.98x max concurrency at 4096 tokens (25.9 tok/s).
 #          Qwen3 defaults to thinking mode; pass chat_template_kwargs.enable_thinking=false
 #          in /v1/chat/completions requests if you want concise non-thinking replies.
 
@@ -27,6 +26,7 @@ patches:
           - --quantization=awq
           - --dtype=float16
           - --enforce-eager
+          - --attention-backend=TRITON_ATTN
           - --gpu-memory-utilization=0.92
           - --max-model-len=4096
           - --max-num-seqs=8

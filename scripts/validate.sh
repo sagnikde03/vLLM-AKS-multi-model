@@ -61,6 +61,7 @@ for dir in "${REPO_ROOT}"/k8s/overlays/*/; do
   check_pattern "${name} --model=" '^[[:space:]]*-[[:space:]]*--model=.+' "$rendered"
   check_pattern "${name} --dtype=float16" '^[[:space:]]*-[[:space:]]*--dtype=float16$' "$rendered"
   check_pattern "${name} --enforce-eager" '^[[:space:]]*-[[:space:]]*--enforce-eager$' "$rendered"
+  check_pattern "${name} --attention-backend=TRITON_ATTN" '^[[:space:]]*-[[:space:]]*--attention-backend=TRITON_ATTN$' "$rendered"
   check_pattern "${name} --port=8000" '^[[:space:]]*-[[:space:]]*--port=8000$' "$rendered"
   check_pattern "${name} strategy Recreate" '^[[:space:]]*type:[[:space:]]*Recreate$' "$rendered"
   check_pattern "${name} enableServiceLinks: false" '^[[:space:]]*enableServiceLinks:[[:space:]]*false$' "$rendered"

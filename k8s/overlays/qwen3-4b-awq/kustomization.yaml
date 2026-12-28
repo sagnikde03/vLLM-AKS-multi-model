@@ -3,8 +3,11 @@ kind: Kustomization
 
 # Profile: qwen3-4b-awq
 # Model:   Qwen/Qwen3-4B-AWQ (ungated — no HF_TOKEN needed)
-# Notes:   Lighter ~3-4 GiB weights leave extra KV-cache headroom on a 15 GiB T4,
-#          allowing longer context (8192) and higher concurrency (16).
+# Notes:   Measured on Kaggle T4 (vllm 0.22.1): 2.50 GiB weights, 10.35 GiB KV cache,
+#          75,328 KV tokens -> 9.20x max concurrency at full 8192-token context
+#          (max-num-seqs=16 is fine for shorter prompts).
+#          Qwen3 defaults to thinking mode; pass chat_template_kwargs.enable_thinking=false
+#          in /v1/chat/completions requests if you want concise non-thinking replies.
 
 resources:
   - ../../base
@@ -24,6 +27,7 @@ patches:
           - --quantization=awq
           - --dtype=float16
           - --enforce-eager
+          - --attention-backend=TRITON_ATTN
           - --gpu-memory-utilization=0.90
           - --max-model-len=8192
           - --max-num-seqs=16

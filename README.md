@@ -10,22 +10,25 @@ Modeled on [`shiqs90/vllm-serving-aks`](https://github.com/shiqs90/vllm-serving-
 - **Offline validation suite & GitHub Actions CI** (`scripts/validate.sh`, `.github/workflows/validate.yml`)
 - **Optional resource-group cost budget alert** in Terraform (`budget_amount`, `budget_contact_emails`, `budget_start_date`)
 
+- **5/5 ungated models benchmarked on Tesla T4** ([results](benchmarks/results/t4_benchmark_results.md)) with a reproducible Colab/Kaggle notebook (`benchmarks/t4-vllm-benchmark.ipynb`)
+- **Fixes a real `vllm v0.22.1` + T4 (`sm_75`) FlashInfer bug** via `--attention-backend=TRITON_ATTN` (see [docs/troubleshooting.md](docs/troubleshooting.md#10-flashinfer-batchprefillwithpagedkvcacherun-http-500-crash-on-t4-sm_75))
+
 ---
 
 ## Included Model Profiles
 
-All profiles are tuned for **NVIDIA T4 (Turing SM 7.5, 15,360 MiB usable VRAM, `--dtype=float16`, `--quantization=awq`, `--enforce-eager`)**:
+All profiles are tuned for **NVIDIA T4 (Turing SM 7.5, 15,360 MiB usable VRAM, `--dtype=float16`, `--quantization=awq`, `--enforce-eager`, `--attention-backend=TRITON_ATTN`)**:
 
-| Profile | Hugging Face Model ID | Gated? | `max-model-len` | `max-num-seqs` | Status |
-|---|---|---|---|---|---|
-| `qwen2.5-7b-awq` | `Qwen/Qwen2.5-7B-Instruct-AWQ` | No | 4096 | 8 | Verified upstream on T4 (default) |
-| `qwen2.5-coder-7b-awq` | `Qwen/Qwen2.5-Coder-7B-Instruct-AWQ` | No | 4096 | 8 | Configured — verify live |
-| `qwen3-4b-awq` | `Qwen/Qwen3-4B-AWQ` | No | 8192 | 16 | Configured — verify live |
-| `qwen3-8b-awq` | `Qwen/Qwen3-8B-AWQ` | No | 4096 | 8 | Configured — verify live (tight VRAM) |
-| `mistral-7b-v0.3-awq` | `solidrust/Mistral-7B-Instruct-v0.3-AWQ` | No | 4096 | 8 | Configured — verify live |
-| `llama3.1-8b-awq` | `hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4` | **Yes** | 4096 | 8 | Configured — verify live (needs `hf-token`) |
+| Profile | Hugging Face Model ID | Weights | KV Cache | Max Conc. (@ `max-len`) | Speed (Kaggle T4) | Status |
+|---|---|---|---|---|---|---|
+| `qwen2.5-7b-awq` | `Qwen/Qwen2.5-7B-Instruct-AWQ` | `5.29 GiB` | `7.32 GiB` | `33.46x` (@4096) | `21.1 tok/s` / `418ms` chat | Upstream AKS T4 + Kaggle T4 |
+| `qwen2.5-coder-7b-awq` | `Qwen/Qwen2.5-Coder-7B-Instruct-AWQ` | `5.29 GiB` | `7.32 GiB` | `33.46x` (@4096) | `28.8 tok/s` / `455ms` chat | Kaggle T4 PASS (pending AKS) |
+| `qwen3-4b-awq` | `Qwen/Qwen3-4B-AWQ` | `2.50 GiB` | `10.35 GiB` | `9.20x` (@8192) | `18.0 tok/s` / `477ms` chat | Kaggle T4 PASS (pending AKS) |
+| `qwen3-8b-awq` | `Qwen/Qwen3-8B-AWQ` | `5.71 GiB` | `7.30 GiB` | `12.98x` (@4096) | `25.9 tok/s` / `423ms` chat | Kaggle T4 PASS (pending AKS) |
+| `mistral-7b-v0.3-awq` | `solidrust/Mistral-7B-Instruct-v0.3-AWQ` | `3.89 GiB` | `8.78 GiB` | `17.56x` (@4096) | `29.3 tok/s` / `234ms` chat | Kaggle T4 PASS (pending AKS) |
+| `llama3.1-8b-awq` | `hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4` | — | — | — (@4096) | — | **Gated** (`hf-token`) — pending |
 
-Full VRAM math (from upstream's T4 run), kernel constraints, Qwen3/Mistral notes, and guide for adding models: **[docs/models.md](docs/models.md)**.
+Full comparison, KV-cache math, `awq_marlin` findings, Qwen3/Mistral notes, and guide for adding models: **[docs/models.md](docs/models.md)** and **[benchmarks/results/t4_benchmark_results.md](benchmarks/results/t4_benchmark_results.md)**.
 
 ---
 
@@ -54,6 +57,10 @@ vllm-aks-multi-model/
 │   ├── deploy-model.sh          # List / dry-run / deploy / switch model overlay (--wait supported)
 │   ├── verify.sh                # Rollout wait -> profile & GPU check -> completions + chat -> nvidia-smi
 │   └── gpu-nodes-scaling.sh     # Scale GPU pool 0 <-> 1 (auto-reads RG/CLUSTER from TF state)
+├── benchmarks/
+│   ├── t4-vllm-benchmark.ipynb  # Colab/Kaggle T4 multi-model benchmark suite
+│   └── results/
+│       └── t4_benchmark_results.md # Measured 5-model T4 comparison table
 └── docs/
     ├── architecture.md          # Cluster topology & key engineering decisions
     ├── models.md                # Model matrix, measured T4 baseline, hf-cache & adding overlays

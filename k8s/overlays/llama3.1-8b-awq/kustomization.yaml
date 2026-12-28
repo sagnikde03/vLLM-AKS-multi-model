@@ -28,6 +28,7 @@ patches:
           - --quantization=awq
           - --dtype=float16
           - --enforce-eager
+          - --attention-backend=TRITON_ATTN
           - --gpu-memory-utilization=0.90
           - --max-model-len=4096
           - --max-num-seqs=8
